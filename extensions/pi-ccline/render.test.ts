@@ -111,6 +111,35 @@ test("a badge adds its icon and color to the matching status key only", () => {
 	assert.equal(line, "connected \u2502 [accent]R poteto-mode");
 });
 
+test("a strip prefix replaces a leading stand-in glyph and nothing else", () => {
+	const badges = { "workspace-history": { icon: "C", color: "muted", stripPrefix: "\u27f2" } };
+	const colorize = (color: string, text: string) => `[${color}]${text}`;
+	const line = extensionStatusLine(new Map([["workspace-history", "\u27f2 history"]]), 80, "\u2026", { badges, colorize });
+	assert.equal(line, "[muted]C history");
+	// The failure wording loses the same arrow and keeps its reason.
+	const failed = extensionStatusLine(
+		new Map([["workspace-history", "\u27f2 history: snapshot failed"]]),
+		80,
+		"\u2026",
+		{ badges, colorize },
+	);
+	assert.equal(failed, "[muted]C history: snapshot failed");
+	// No replacement icon means the sender's arrow stays: clearing the badge
+	// must bring the original wording back.
+	const cleared = extensionStatusLine(
+		new Map([["workspace-history", "\u27f2 history"]]),
+		80,
+		"\u2026",
+		{ badges: { "workspace-history": { icon: "", color: "muted", stripPrefix: "\u27f2" } }, colorize },
+	);
+	assert.equal(cleared, "[muted]\u27f2 history");
+	// A prefix mid-text, or text the sender already styled, stays as sent.
+	const kept = extensionStatusLine(new Map([["workspace-history", "see \u27f2 history"]]), 80, "\u2026", { badges, colorize });
+	assert.equal(kept, "[muted]C see \u27f2 history");
+	const styled = extensionStatusLine(new Map([["workspace-history", `${RED}\u27f2 history${RESET}`]]), 80, "\u2026", { badges, colorize });
+	assert.equal(styled, `[muted]C ${RED}\u27f2 history${RESET}`);
+});
+
 test("a status that colors itself keeps its colors and gets a colored icon", () => {
 	const statuses = new Map([["pi-herdr-pstack", `${RED}poteto-mode${RESET}`]]);
 	const line = extensionStatusLine(statuses, 80, "…", {

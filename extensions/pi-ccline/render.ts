@@ -36,7 +36,12 @@ export function sanitizeStatusText(text: string): string {
 }
 
 /** The badge fields this module needs; config.ts owns the validated shape. */
-export type StatusBadgeLike = { icon?: string | undefined; color?: string | undefined };
+export type StatusBadgeLike = {
+	icon?: string | undefined;
+	color?: string | undefined;
+	/** Literal prefix dropped before the icon is added, so a stand-in glyph is not doubled. */
+	stripPrefix?: string | undefined;
+};
 
 export interface StatusLineOptions {
 	/** Badges per status key; a key without an entry stays plain text. */
@@ -57,6 +62,11 @@ function withBadge(key: string, text: string, options: StatusLineOptions): strin
 	// object's inherited members.
 	const badge = badges && Object.hasOwn(badges, key) ? badges[key] : undefined;
 	if (!badge) return text;
+	// Only a prefix of plain text is removable, and only while a replacement icon
+	// is actually shown. Clearing the icon keeps the sender's original wording.
+	if (badge.icon && badge.stripPrefix && !text.includes("\u001b[") && text.startsWith(badge.stripPrefix)) {
+		text = text.slice(badge.stripPrefix.length).trimStart();
+	}
 	const colorize = options.colorize;
 	const paint = (target: string): string => {
 		if (!badge.color || !colorize) return target;
@@ -71,6 +81,7 @@ function withBadge(key: string, text: string, options: StatusLineOptions): strin
 		if (!badge.icon) return text;
 		return `${paint(badge.icon)} ${text}`;
 	}
+	if (!text) return badge.icon ? paint(badge.icon) : "";
 	return paint(badge.icon ? `${badge.icon} ${text}` : text);
 }
 

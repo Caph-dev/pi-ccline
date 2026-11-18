@@ -45,10 +45,19 @@ export interface StatusBadge {
 	icon: string;
 	/** pi theme foreground token (`accent`, `success`, …); empty or unknown for no color. */
 	color: string;
+	/**
+	 * Plain-text prefix removed before the icon is added. Built-in only: a user
+	 * override cannot set it, since it rewrites another extension's wording.
+	 */
+	stripPrefix?: string;
 }
 
-/** What a user may write per key: either field may be omitted and inherited. */
-export type StatusBadgeOverride = Partial<StatusBadge>;
+/**
+ * What a user may write per key: either field may be omitted and inherited.
+ * `stripPrefix` stays off this type: it rewrites another extension's wording,
+ * so only a built-in badge may carry one.
+ */
+export type StatusBadgeOverride = Partial<Pick<StatusBadge, "icon" | "color">>;
 
 /**
  * Built-in badges for statuses set by packages this footer knows about. The
@@ -75,9 +84,10 @@ export const DEFAULT_STATUS_BADGES: Record<string, StatusBadge> = {
 	// unavailable warning colors itself, so only its icon takes this accent.
 	"cursor-fast": { icon: "\uf0e7", color: "accent" },
 	// pi-workspace-history sends plain `\u27f2 history` (or the snapshot-failed
-	// variant). That arrow is not a Nerd Font glyph and the text has no color, so
-	// the whole row takes a clock in `muted`: history is ambient, not a mode.
-	"workspace-history": { icon: "\uf017", color: "muted" },
+	// variant). The clock takes that arrow's place; the rest of the wording,
+	// including a failure reason, stays. `muted` keeps an always-on row quieter
+	// than the mode badges.
+	"workspace-history": { icon: "\uf017", color: "muted", stripPrefix: "\u27f2" },
 };
 
 /** An icon longer than this is a typo or a whole path, not a glyph. */

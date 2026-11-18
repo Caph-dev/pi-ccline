@@ -294,26 +294,27 @@ test("pi-search's plain search row gets the built-in magnifier badge", async () 
 });
 
 test("pi-workspace-history's plain history row gets the built-in clock", async () => {
-	// The extension publishes `\u27f2 history` with no color of its own, so the
-	// badge may color the whole row and only add its icon in front.
+	// The extension publishes `\u27f2 history` with no color of its own. The arrow
+	// is missing from Nerd Fonts and renders double-wide, so the badge drops it
+	// and colors the clock plus the remaining word.
 	const theme = { paints: [] as [string, string][] };
-	const harness = attach(
-		{ binary: fakeBinary("cat > /dev/null; printf 'F\\n'") },
-		undefined,
-		new Map([["workspace-history", "\u27f2 history"]]),
-		theme,
-	);
+	const statuses = new Map([["workspace-history", "\u27f2 history"]]);
+	const harness = attach({ binary: fakeBinary("cat > /dev/null; printf 'F\\n'") }, undefined, statuses, theme);
 	harness.render(80);
 	await waitFor(() => harness.footer.hasFrame);
 	const row = harness.render(80)[0] ?? "";
 	const icon = DEFAULT_STATUS_BADGES["workspace-history"]?.icon ?? "";
-	assert.equal(row.replace(/\u001b\[[0-9;]*m/g, ""), `F \u2502 ${icon} \u27f2 history`);
-	// The fake theme records the token it was asked for and dims that text. Both
-	// have to land on the icon plus the history text, not on the bar beside it.
+	assert.equal(row.replace(/\u001b\[[0-9;]*m/g, ""), `F \u2502 ${icon} history`);
+	assert.equal(row.includes("\u27f2"), false, "the fallback arrow is not shown beside the clock");
 	const dim = "\u001b[2m";
 	const reset = "\u001b[0m";
-	assert.ok(row.includes(`${dim}${icon} \u27f2 history${reset}`), "the badge color covers the icon and the history text");
-	assert.ok(theme.paints.some(([color, text]) => color === "muted" && text === `${icon} \u27f2 history`), "the badge asks for muted");
+	assert.ok(row.includes(`${dim}${icon} history${reset}`), "the badge color covers the icon and the history text");
+	assert.ok(theme.paints.some(([color, text]) => color === "muted" && text === `${icon} history`), "the badge asks for muted");
+
+	// The failure wording keeps its reason; only the same leading arrow goes.
+	statuses.set("workspace-history", "\u27f2 history: snapshot failed, see /history-status");
+	const failed = harness.render(80)[0]?.replace(/\u001b\[[0-9;]*m/g, "") ?? "";
+	assert.equal(failed, `F \u2502 ${icon} history: snapshot failed, see /history-status`);
 	harness.footer.dispose();
 });
 
