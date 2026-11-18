@@ -86,13 +86,19 @@ function attach(
 	config: Partial<PiCclineConfig>,
 	footer = new CclineFooter(fakeContext(), { ...DEFAULT_CONFIG, ...config }),
 	statuses = new Map<string, string>(),
+	theme?: { paints: [string, string][] },
 ): Harness {
 	clearBinaryCache();
 	createdFooters.push(footer);
 	let renders = 0;
 	const component = footer.attach(
 		{ requestRender: () => { renders += 1; } },
-		{ fg: (_color: string, text: string) => `\u001b[2m${text}\u001b[0m` },
+		{
+			fg: (color: string, text: string) => {
+				theme?.paints.push([color, text]);
+				return `\u001b[2m${text}\u001b[0m`;
+			},
+		},
 		{ onBranchChange: () => () => {}, getExtensionStatuses: () => statuses },
 	);
 	return { footer, renders: () => renders, render: (width) => component.render(width) };
@@ -185,7 +191,7 @@ test("appends extension statuses to the last frame line when they fit", async ()
 	statuses.set("cursor-fast", "Fast");
 	assert.equal(
 		harness.render(80)[0]?.replace(/\u001b\[[0-9;]*m/g, ""),
-		`FAKE-CCLINE \u2502 ${DEFAULT_STATUS_BADGES["cursor-fast"]?.icon} Fast Other status`,
+		`FAKE-CCLINE \u2502 ${DEFAULT_STATUS_BADGES["cursor-fast"]?.icon} Fast \u2502 Other status`,
 	);
 	statuses.clear();
 	assert.deepEqual(harness.render(80), ["FAKE-CCLINE"]);
@@ -228,7 +234,7 @@ test("the built-in poteto-mode badge decorates the pi-herdr-pstack status", asyn
 	const [statusRow] = harness.render(80);
 	assert.equal(
 		statusRow?.replace(/\u001b\[[0-9;]*m/g, ""),
-		`FAKE-CCLINE \u2502 Other status ${DEFAULT_STATUS_BADGES["pi-herdr-pstack"]?.icon} poteto-mode`,
+		`FAKE-CCLINE \u2502 Other status \u2502 ${DEFAULT_STATUS_BADGES["pi-herdr-pstack"]?.icon} poteto-mode`,
 	);
 	assert.match(statusRow ?? "", /\u001b\[2m/, "the badge is colored through the theme");
 	harness.footer.dispose();
@@ -284,6 +290,30 @@ test("pi-search's plain search row gets the built-in magnifier badge", async () 
 	const row = harness.render(120)[0] ?? "";
 	assert.equal(row.replace(/\u001b\[[0-9;]*m/g, ""), `FAKE-CCLINE \u2502 ${DEFAULT_STATUS_BADGES.search?.icon} Search | gpt-6-luna | think:high`);
 	assert.match(row, /\u001b\[2m/, "the whole row takes the badge color through theme.fg");
+	harness.footer.dispose();
+});
+
+test("pi-workspace-history's plain history row gets the built-in clock", async () => {
+	// The extension publishes `\u27f2 history` with no color of its own, so the
+	// badge may color the whole row and only add its icon in front.
+	const theme = { paints: [] as [string, string][] };
+	const harness = attach(
+		{ binary: fakeBinary("cat > /dev/null; printf 'F\\n'") },
+		undefined,
+		new Map([["workspace-history", "\u27f2 history"]]),
+		theme,
+	);
+	harness.render(80);
+	await waitFor(() => harness.footer.hasFrame);
+	const row = harness.render(80)[0] ?? "";
+	const icon = DEFAULT_STATUS_BADGES["workspace-history"]?.icon ?? "";
+	assert.equal(row.replace(/\u001b\[[0-9;]*m/g, ""), `F \u2502 ${icon} \u27f2 history`);
+	// The fake theme records the token it was asked for and dims that text. Both
+	// have to land on the icon plus the history text, not on the bar beside it.
+	const dim = "\u001b[2m";
+	const reset = "\u001b[0m";
+	assert.ok(row.includes(`${dim}${icon} \u27f2 history${reset}`), "the badge color covers the icon and the history text");
+	assert.ok(theme.paints.some(([color, text]) => color === "muted" && text === `${icon} \u27f2 history`), "the badge asks for muted");
 	harness.footer.dispose();
 });
 

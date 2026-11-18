@@ -97,6 +97,16 @@ test("ships a built-in badge for pi-ssh-remote's host line", () => {
 	});
 });
 
+test("ships a built-in clock for pi-workspace-history's plain history row", () => {
+	// The extension sends `\u27f2 history` unstyled. The clock replaces that arrow
+	// visually and `muted` keeps an always-on row quieter than the mode badges.
+	assert.deepEqual(resolveStatusBadges(undefined)["workspace-history"], { icon: "\uf017", color: "muted" });
+	assert.deepEqual(
+		resolveStatusBadges(normalizeConfig({ statusBadges: { "workspace-history": { color: "accent" } } }).statusBadges)["workspace-history"],
+		{ icon: "\uf017", color: "accent" },
+	);
+});
+
 test("ships a built-in bolt for pi-cursor-provider's Fast status", () => {
 	assert.deepEqual(resolveStatusBadges(undefined)["cursor-fast"], { icon: "\uf0e7", color: "accent" });
 	assert.deepEqual(resolveStatusBadges(normalizeConfig({ statusBadges: { "cursor-fast": { color: "success" } } }).statusBadges)["cursor-fast"], {

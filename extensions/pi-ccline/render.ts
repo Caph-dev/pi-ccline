@@ -76,8 +76,8 @@ function withBadge(key: string, text: string, options: StatusLineOptions): strin
 
 /**
  * pi's built-in footer puts every extension status on one extra row, sorted by
- * key and joined by a space. Mirror that so `ctx.ui.setStatus` keeps working
- * when this footer owns the slot.
+ * key. Join them with the same bar ccline uses between its own segments, so
+ * `ctx.ui.setStatus` stays visible and two statuses stay apart.
  */
 export function extensionStatusLine(
 	statuses: Iterable<[string, string]> | null | undefined,
@@ -86,12 +86,14 @@ export function extensionStatusLine(
 	options: StatusLineOptions = {},
 ): string | null {
 	if (!statuses) return null;
-	const text = [...statuses]
+	const parts = [...statuses]
 		.sort(([a], [b]) => a.localeCompare(b))
 		.map(([key, value]) => ({ key, text: sanitizeStatusText(value) }))
 		.filter((status) => status.text.length > 0)
-		.map((status) => withBadge(status.key, status.text, options))
-		.join(" ");
+		.map((status) => withBadge(status.key, status.text, options));
+	// The same bar ccline uses between its own segments. A space made two
+	// statuses read as one phrase (`Fast poteto-mode`).
+	const text = parts.join(" \u2502 ");
 	if (!text) return null;
 	const safeWidth = Math.max(1, Math.floor(width));
 	return visibleWidth(text) > safeWidth ? truncateToWidth(text, safeWidth, ellipsis) : text;

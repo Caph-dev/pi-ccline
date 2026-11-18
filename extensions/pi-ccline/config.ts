@@ -74,6 +74,10 @@ export const DEFAULT_STATUS_BADGES: Record<string, StatusBadge> = {
 	// pi-cursor-provider publishes plain `Fast` only while fast is enabled. The
 	// unavailable warning colors itself, so only its icon takes this accent.
 	"cursor-fast": { icon: "\uf0e7", color: "accent" },
+	// pi-workspace-history sends plain `\u27f2 history` (or the snapshot-failed
+	// variant). That arrow is not a Nerd Font glyph and the text has no color, so
+	// the whole row takes a clock in `muted`: history is ambient, not a mode.
+	"workspace-history": { icon: "\uf017", color: "muted" },
 };
 
 /** An icon longer than this is a typo or a whole path, not a glyph. */

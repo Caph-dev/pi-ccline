@@ -77,7 +77,7 @@ test("extension statuses become one sorted row like the built-in footer", () => 
 		["cursor-fast", "Fast"],
 		["alpha", "first"],
 	]);
-	assert.equal(extensionStatusLine(statuses, 80), "first Fast");
+	assert.equal(extensionStatusLine(statuses, 80), "first \u2502 Fast");
 });
 
 test("status text is collapsed to a single line", () => {
@@ -108,7 +108,7 @@ test("a badge adds its icon and color to the matching status key only", () => {
 		badges: { "pi-herdr-pstack": { icon: "R", color: "accent" } },
 		colorize: (color, text) => `[${color}]${text}`,
 	});
-	assert.equal(line, "connected [accent]R poteto-mode");
+	assert.equal(line, "connected \u2502 [accent]R poteto-mode");
 });
 
 test("a status that colors itself keeps its colors and gets a colored icon", () => {
@@ -145,7 +145,7 @@ test("an icon with no color still shows, and an empty icon adds no gap", () => {
 		badges,
 		colorize: (color, text) => `[${color}]${text}`,
 	});
-	assert.equal(line, "R one [accent]two");
+	assert.equal(line, "R one \u2502 [accent]two");
 });
 
 test("only own badge entries are applied, never inherited object members", () => {
@@ -195,4 +195,17 @@ test("merging needs a line to attach to and drops nothing when there is no statu
 test("a status too wide for the whole footer is never merged", () => {
 	const lines = ["model"];
 	assert.equal(mergeStatusIntoLastLine(lines, "日".repeat(20), 20), null);
+});
+
+test("the bar between two statuses counts toward truncation and merging", () => {
+	// "aa │ bb" is 7 cells. At width 6 the ellipsis takes 3, which leaves the
+	// first 3 cells (`aa `) and cuts the bar. The ellipsis carries its own reset,
+	// so the comparison is on the text with escapes removed.
+	const row = extensionStatusLine(new Map([["a", "aa"], ["b", "bb"]]), 6, "...");
+	const plain = (row ?? "").replace(/\u001b\[[0-9;]*m/g, "");
+	assert.equal(plain, "aa ...");
+	assert.ok(visibleWidth(row ?? "") <= 6);
+	// The merged form adds the same 3-cell bar, so 12 cells fit and 11 do not.
+	assert.deepEqual(mergeStatusIntoLastLine(["aa"], "bb │ cc", 12), ["aa │ bb │ cc"]);
+	assert.equal(mergeStatusIntoLastLine(["aa"], "bb │ cc", 11), null);
 });
